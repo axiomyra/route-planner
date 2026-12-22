@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Route Planner by Axiomyra</title>
+<meta name="description" content="Add delivery stops and get a short round trip through all of them. Click the map to add your own.">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600&family=Space+Grotesk:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#26215C;--panel:#3C3489;--ink:#EEEDFE;--soft:#CECBF6;--teal:#5DCAA5;--hot:#FF7D5C;--violet:#7F77DD}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:1.05rem/1.6 "Space Grotesk",system-ui,sans-serif}
+main{max-width:1080px;margin:auto;padding:24px 20px 56px}a{color:var(--teal)}
+.brand{display:inline-flex;align-items:center;gap:8px;color:var(--ink);text-decoration:none;min-height:44px}.brand svg{width:30px}
+h1{font:600 clamp(2.2rem,6vw,3.6rem)/1.05 Syne,system-ui,sans-serif;letter-spacing:-.02em;margin:20px 0 10px}h2{font:600 1.4rem/1.2 Syne,system-ui,sans-serif;margin:0 0 8px}
+.lead{max-width:60ch;color:var(--soft);margin:0 0 24px}.demo{display:grid;gap:28px;grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:start}
+@media(max-width:760px){.demo{grid-template-columns:minmax(0,1fr)}}canvas{width:100%;height:auto;display:block;border-radius:14px;background:#1D1949}
+button,input,textarea{font:inherit;border-radius:10px;border:2px solid var(--violet);background:transparent;color:var(--ink);padding:10px 16px;min-height:46px}
+button{cursor:pointer}button.main{background:var(--teal);border-color:var(--teal);color:#1B1745}button:hover{border-color:var(--ink)}:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 20px}.big{font:600 2.4rem/1.1 Syne,system-ui,sans-serif;color:var(--teal);margin:0}.big.bad{color:var(--hot)}.small{color:var(--soft);margin:0 0 18px}
+input,textarea{width:100%}label{display:block;margin:0 0 6px}textarea{min-height:220px;font-size:.95rem}ul{padding-left:1.1em;margin:0 0 18px}footer{margin-top:40px;color:var(--soft)}
+</style>
+</head>
+<body>
+<main>
+<a class="brand" href="https://www.axiomyra.workers.dev"><svg viewBox="10 10 80 82" aria-hidden="true"><path d="M16 84 50 18 84 84" fill="none" stroke="#EEEDFE" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/><circle cx="50" cy="70" r="10" fill="#5DCAA5"/></svg>axiomyra</a>
+<h1>Route Planner</h1>
+<p class="lead">Add delivery stops and get a short round trip through all of them. Click the map to add your own.</p>
+<div class="demo"><canvas width="720" height="720" role="img" aria-label="Map of delivery stops and the current route"></canvas><div><div class="row"><button class="main" id="go">Find a short route</button><button id="new">New city</button><button id="clear">Clear</button></div><p class="big" id="km">0 km</p><p class="small" id="note" aria-live="polite"></p><h2>How it works</h2><p>It keeps taking two parts of the route and driving the piece between them backwards. Shorter routes stay. Early on it sometimes accepts a longer one, so it doesn't get stuck.</p></div></div>
+<footer>All data here is made up. The code is free to use under the MIT licence: <a href="https://github.com/axiomyra/route-planner">see it on GitHub</a>.</footer>
+</main>
+<script src="route-planner.js"></script>
+<script>
+const cv=document.querySelector('canvas'),g=cv?cv.getContext('2d'):null,$=s=>document.querySelector(s),TEAL='#5DCAA5',HOT='#FF7D5C',PALE='#EEEDFE',VIOLET='#7F77DD';
+const R=RoutePlanner;let stops,order,seed=6,run=0;
+function show(col){g.clearRect(0,0,720,720);g.strokeStyle='#3C3489';g.lineWidth=2;for(let i=0;i<=10;i++){g.beginPath();g.moveTo(i*72,0);g.lineTo(i*72,720);g.moveTo(0,i*72);g.lineTo(720,i*72);g.stroke()}g.strokeStyle=col;g.lineWidth=5;g.lineJoin='round';g.beginPath();order.forEach((s,i)=>{const[x,y]=stops[s];i?g.lineTo(x*36,y*36):g.moveTo(x*36,y*36)});g.closePath();g.stroke();stops.forEach(([x,y],i)=>{g.beginPath();g.arc(x*36,y*36,i?8:14,0,7);g.fillStyle=PALE;g.fill()});$('#km').textContent=R.length(stops,order).toFixed(0)+' km'}
+function fresh(text){run++;order=[...stops.keys()];show(HOT);$('#note').textContent=text}
+$('#new').onclick=()=>{stops=R.city(60,++seed);fresh('60 stops, driven in the order they came in. The city is 20 km wide.')};$('#clear').onclick=()=>{stops=[[10,10]];fresh('Click the map to add stops. The big dot is where the van starts.')};
+cv.onclick=e=>{const b=cv.getBoundingClientRect();stops.push([(e.clientX-b.left)/b.width*20,(e.clientY-b.top)/b.height*20]);fresh(stops.length+' stops')};
+$('#go').onclick=()=>{const me=++run,r=R.solve(stops,{seed:Date.now()%1e6}),t0=performance.now(),still=matchMedia('(prefers-reduced-motion: reduce)').matches;(function f(){if(me!==run)return;const k=still?1:Math.min(1,(performance.now()-t0)/3500),h=r.history[Math.floor(k*(r.history.length-1))];order=h.order;show(k<1?HOT:TEAL);if(k<1)requestAnimationFrame(f);else $('#note').textContent=Math.max(0,Math.round((1-r.length/r.startLength)*100))+'% shorter than the order received ('+r.startLength.toFixed(0)+' km)'})()};
+$('#new').onclick();
+</script>
+</body>
+</html>
